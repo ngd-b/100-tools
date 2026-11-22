@@ -12,9 +12,9 @@ export const tools: Tool[] = [
     nameEn: "Color Tools",
     category: "color",
     icon: "🎨",
-    description: "颜色拾取、格式转换、调色板，一站式颜色工具",
+    description: "颜色拾取、格式转换、参考配色与随机调色板，支持主题预设和 CSS 变量",
     path: "/color/tools",
-    tags: ["颜色", "拾取", "转换", "调色板", "hex", "rgb", "hsl"],
+    tags: ["颜色", "拾取", "转换", "调色板", "随机配色", "随机调色板", "Random Color Palette", "主题", "palette", "random", "hex", "rgb", "hsl"],
   },
   {
     id: "image-cutout",
@@ -108,13 +108,13 @@ export const tools: Tool[] = [
   },
   {
     id: "image-compressor",
-    name: "图片压缩",
-    nameEn: "Image Compressor",
+    name: "图片压缩与转换",
+    nameEn: "Image Compressor & Converter",
     category: "image",
     icon: "🗜️",
-    description: "Canvas 压缩图片，质量滑块调节 + 实时对比大小",
+    description: "图片压缩与 PNG/JPEG/WebP 格式转换，调节质量、预览并对比文件大小",
     path: "/image/compress",
-    tags: ["图片", "压缩", "canvas", "优化", "compress"],
+    tags: ["图片", "压缩", "格式转换", "图片格式转换", "Image Format Converter", "png", "jpeg", "webp", "compress", "convert"],
   },
   {
     id: "image-watermark",
@@ -177,16 +177,6 @@ export const tools: Tool[] = [
     tags: ["密码", "随机", "password", "generator", "安全"],
   },
   {
-    id: "image-converter",
-    name: "图片格式转换",
-    nameEn: "Image Format Converter",
-    category: "image",
-    icon: "🔄",
-    description: "将浏览器可读取的图片转换为 PNG/JPEG/WebP 格式",
-    path: "/image/convert",
-    tags: ["图片", "格式", "转换", "convert", "png", "jpeg", "webp"],
-  },
-  {
     id: "image-resizer",
     name: "图片尺寸调整",
     nameEn: "Image Resizer",
@@ -215,16 +205,6 @@ export const tools: Tool[] = [
     description: "可视化调节 blur/brightness/contrast 等滤镜，实时预览 + 复制代码",
     path: "/color/filter",
     tags: ["css", "滤镜", "filter", "blur", "brightness"],
-  },
-  {
-    id: "random-palette",
-    name: "随机调色板",
-    nameEn: "Random Color Palette",
-    category: "color",
-    icon: "🎲",
-    description: "一键生成和谐配色方案，支持冷/暖/互补色调",
-    path: "/color/palette",
-    tags: ["调色板", "颜色", "palette", "随机", "配色"],
   },
   {
     id: "white-noise",
@@ -560,17 +540,21 @@ export const categories = [
 
 // Editorial shortcuts, not a ranking derived from usage statistics.
 export const quickToolIds = [
-  "image-compressor", "image-crop", "image-converter", "qr-code",
+  "image-compressor", "image-crop", "color-tools", "qr-code",
   "text-stats", "text-workbench", "json-formatter", "timestamp-converter",
   "base64-tool", "diff-checker", "password-generator", "date-diff",
 ];
 
 export const legacyToolIds: Record<string, string> = {
   "json-minifier": "json-formatter",
+  "image-converter": "image-compressor",
+  "random-palette": "color-tools",
 };
 
 export const toolPathRedirects: Record<string, string> = {
   "/dev/json-min": "/dev/json",
+  "/image/convert": "/image/compress",
+  "/color/palette": "/color/tools",
   "/dev/shadow": "/color/shadow",
 };
 

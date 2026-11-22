@@ -2,11 +2,34 @@
 
 import { useI18n } from "@/components/LanguageProvider";
 import { useState } from "react";
-import { parseColor, hexToRgb, rgbToHex, rgbToHsl, hslToRgb, generateComplementaryColor, generateHarmony } from "@/utils/color";
+import { hexToRgb, rgbToHex, rgbToHsl, hslToRgb, generateComplementaryColor, generateHarmony } from "@/utils/color";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { RandomPalette } from "@/tools/random-palette";
 
 export function ColorTools() {
+  const { t } = useI18n();
+  const [mode, setMode] = useState("color");
+  return (
+    <div className="flex flex-col gap-6">
+      <div role="tablist" aria-label={t("颜色工具")} className="flex flex-wrap gap-2" onKeyDown={(event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? "color" : event.key === "End" ? "palette" : mode === "color" ? "palette" : "color";
+        setMode(next);
+        document.getElementById(next === "color" ? "color-tab" : "palette-tab")?.focus();
+      }}>
+        <Button id="color-tab" tabIndex={mode === "color" ? 0 : -1} role="tab" aria-selected={mode === "color"} aria-controls="color-panel" variant={mode === "color" ? "gradient" : "secondary"} onClick={() => setMode("color")}>{t("颜色转换与配色")}</Button>
+        <Button id="palette-tab" tabIndex={mode === "palette" ? 0 : -1} role="tab" aria-selected={mode === "palette"} aria-controls="palette-panel" variant={mode === "palette" ? "gradient" : "secondary"} onClick={() => setMode("palette")}>{t("随机调色板")}</Button>
+      </div>
+      <div id="color-panel" role="tabpanel" aria-labelledby="color-tab" hidden={mode !== "color"}><ColorDetails /></div>
+      <div id="palette-panel" role="tabpanel" aria-labelledby="palette-tab" hidden={mode !== "palette"}><RandomPalette /></div>
+    </div>
+  );
+}
+
+function ColorDetails() {
   const { t } = useI18n();
   const [color, setColor] = useState("#3b82f6");
   const rgb = hexToRgb(color);

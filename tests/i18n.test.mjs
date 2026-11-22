@@ -71,3 +71,8 @@ test("translation supports interpolation, helper error messages, whitespace and 
   assert.equal(en("unrecognized external error"), "unrecognized external error");
   assert.equal(en(undefined), "");
 });
+
+test("tool page titles remain unique across Chinese and English pages", () => {
+  const titles = ["zh", "en"].flatMap((locale) => tools.map((tool) => getToolGuide(tool.id, locale).title));
+  assert.equal(new Set(titles).size, titles.length);
+});

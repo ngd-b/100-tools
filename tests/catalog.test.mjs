@@ -38,3 +38,16 @@ test("malformed storage cannot break favorites or the homepage", () => {
     assert.deepEqual(normalizeFavorites(raw, validIds, legacyToolIds), []);
   }
 });
+
+test("merged image and palette IDs preserve old bookmarks and deduplicate favorites", () => {
+  for (const [oldId, currentId, oldPath, currentPath] of [
+    ["image-converter", "image-compressor", "/image/convert", "/image/compress"],
+    ["random-palette", "color-tools", "/color/palette", "/color/tools"],
+  ]) {
+    assert.equal(validIds.has(oldId), false);
+    assert.equal(getToolById(oldId), getToolById(currentId));
+    assert.equal(toolPathRedirects[oldPath], currentPath);
+    assert.equal(getToolByPath(currentPath)?.id, currentId);
+  }
+  assert.deepEqual(normalizeFavorites('["image-converter","image-compressor","random-palette","color-tools","text-stats"]', validIds, legacyToolIds), ["image-compressor", "color-tools", "text-stats"]);
+});

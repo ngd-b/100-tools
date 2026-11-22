@@ -1,5 +1,24 @@
 # 安全升级记录
 
+## 2026-11-22：安全提示复核与补丁升级
+
+复核官方 npm 安全数据库与 Next.js 官方公告后，将 Next.js / eslint-config-next 从 **16.4.2 升级为 16.4.6**，保持在 16.4 补丁版本线；React 与 Node.js 基线不变。没有关闭安全提醒或审计规则。
+
+16.4.2 命中 7 条 Next.js 中危公告，修复版本为 16.4.5；16.4.6 包含这些修复及后续补丁。已核对 [SVG 拒绝绕过公告](https://github.com/vercel/next.js/security/advisories/GHSA-7qx7-33qx-rqx2)、[上游响应转发公告](https://github.com/vercel/next.js/security/advisories/GHSA-pc58-hwjq-p385) 与 [16.4.6 发布说明](https://github.com/vercel/next.js/releases/tag/v16.4.6)。本项目当前没有 Edge runtime 路由、`use cache` 或直接转发上游 Response 的接口；公告的受影响版本范围不能用来证明已被利用，升级用于保持依赖安全基线。
+
+随后执行不带 `--force` 的 `npm audit fix --ignore-scripts`，在既有版本约束内更新间接依赖，修复 Zod、Hono、TypeScript ESLint 等依赖链中的已知问题，并同步 `package-lock.json`。未批准额外安装脚本，未引入强制 overrides。
+
+| 审计范围 | 本次修复前 | 本次修复后 |
+| --- | --- | --- |
+| 全量 npm 依赖 | 1 高危、13 中危 | 4 中危，0 高危、严重 |
+| 生产 npm 依赖 | 未单独记录 | 0 项公告 |
+
+剩余 4 条记录均为同一 [minimatch 拒绝服务公告](https://github.com/advisories/GHSA-g3hv-75wg-m249) 在 `shadcn → ts-morph → @ts-morph/common → minimatch` 开发依赖链中的传播。当前兼容范围内无法完全修复；npm 提出的强制方案会降级到 shadcn 1.0.0，属于破坏性变更，本次未执行。它不在生产依赖中，后续跟进上游兼容修复。
+
+升级后的 71 项测试、类型检查、改动文件 lint、Webpack 生产构建、130 个中英文规范页面的全站 SEO 检查以及 Chrome 页面验收通过。浏览器覆盖 PNG/JPEG/WebP 输出与透明度、失败重试、剪贴板拒绝反馈、CSS 变量复制、键盘标签切换、移动端布局和旧入口迁移。使用临时 SQLite 数据库验证历史计数汇总、旧 ID 写入兼容与非法 ID 拒绝；不修改工作区现有统计数据。此升级尚未发布到线上，线上修复需重新构建并部署应用。
+
+以下为此前的历史记录。
+
 ## 2026-10-23
 
 项目通过 Node.js 运行 Next.js standalone 服务。此次将构建和运行镜像从浮动的 `node:22-alpine` 升级为 `node:24.22.1-alpine`，本地版本基线写入 `.nvmrc` 和 `package.json` 的 `engines.node`。`pull: true` 让部署构建重新获取指定版本的基础镜像；未来 Node 安全更新仍需同步修改版本基线。

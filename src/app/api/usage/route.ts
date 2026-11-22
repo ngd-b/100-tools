@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { tools } from "@/data/tools";
+import { getToolById } from "@/data/tools";
 import { getUsageCounts, incrementUsage } from "@/lib/usage";
 import { createUsageLimiter, isSameOriginRequest, usageClientKey } from "@/lib/usage-guard";
 
@@ -7,7 +7,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 1024;
-const toolIds = new Set(tools.map((tool) => tool.id));
 const clientWriteLimiter = createUsageLimiter();
 // Without proxy headers every caller shares the "local" key, so use a looser
 // bucket instead of silently throttling all traffic after a short burst.
@@ -103,12 +102,13 @@ export async function POST(request: Request) {
   const toolId = typeof payload === "object" && payload !== null
     ? (payload as { toolId?: unknown }).toolId
     : undefined;
-  if (typeof toolId !== "string" || !toolIds.has(toolId)) {
+  const tool = typeof toolId === "string" ? getToolById(toolId) : undefined;
+  if (!tool) {
     return json({ error: "unknown tool" }, { status: 400 });
   }
 
   try {
-    return json({ count: incrementUsage(toolId) });
+    return json({ count: incrementUsage(tool.id) });
   } catch (error) {
     console.error(`Failed to record usage for ${toolId}`, error);
     return json({ error: "usage unavailable" }, { status: 500 });
