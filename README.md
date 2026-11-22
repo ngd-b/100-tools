@@ -128,6 +128,10 @@ npm run audit:production
 
 翻译位于 `src/lib/i18n/en.json`，语言检测与链接处理位于 `src/lib/i18n/locale.ts`，旧链接重定向由 `src/proxy.ts` 处理。新增文案时同步补齐英文翻译。
 
+## 字体
+
+Geist 和 Geist Mono 的可变 WOFF2 字体保存在 `public/fonts/`，通过 `next/font/local` 随应用提供；构建和浏览器加载均不需要访问 Google Fonts。字体采用 SIL Open Font License 1.1，许可证随文件保存在 `public/fonts/OFL.txt`，来源与校验信息见 [字体说明](docs/FONTS.md)。中文继续使用系统字体回退。
+
 ## SEO 配置
 
 正式域名默认为 `https://tools.hboot.fun`，支持通过 `SITE_URL` 覆盖；正式站点设置 `SITE_INDEXABLE=true`，预览站点设为 `false`。支持独立页面元数据、canonical、分享图片、分类聚合页、服务端使用说明、结构化数据、robots 和 sitemap。修改配置后需要重新构建。

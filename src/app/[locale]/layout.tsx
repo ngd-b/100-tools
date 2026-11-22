@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { NavigationLink as Link } from "@/components/NavigationLink";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "../globals.css";
 import { ArrowUpRight, Code2 } from "lucide-react";
 import { Brand } from "@/components/Brand";
@@ -12,14 +12,20 @@ import { isLocale, locales } from "@/lib/i18n/locale";
 import { getTranslator } from "@/lib/i18n/translate";
 import { LanguageProvider, LanguageSwitcher } from "@/components/LanguageProvider";
 
-const geistSans = Geist({
+const geistSans = localFont({
+  src: "../../../public/fonts/Geist.woff2",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
   variable: "--font-geist-sans",
-  subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "../../../public/fonts/GeistMono.woff2",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
