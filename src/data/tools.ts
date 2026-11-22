@@ -117,9 +117,9 @@ export const tools: Tool[] = [
     nameEn: "Image Compressor & Converter",
     category: "image",
     icon: "🗜️",
-    description: "图片压缩与 PNG/JPEG/WebP 格式转换，调节质量、预览并对比文件大小",
+    description: "单张或批量压缩、缩放并转换图片，统一参数、逐张状态、对比预览与 ZIP 下载",
     path: "/image/compress",
-    tags: ["图片", "压缩", "格式转换", "图片格式转换", "Image Format Converter", "png", "jpeg", "webp", "compress", "convert"],
+    tags: ["图片", "压缩", "格式转换", "图片格式转换", "Image Format Converter", "批量", "缩放", "batch", "resize", "zip", "png", "jpeg", "webp", "compress", "convert"],
   },
   {
     id: "image-watermark",

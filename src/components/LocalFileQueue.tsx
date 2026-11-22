@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -38,12 +38,16 @@ export function LocalFileQueue({
   accept,
   onAdd,
   getDetail,
+  getActions,
+  description,
 }: {
   files: File[];
   onChange: (files: File[]) => void;
   accept: string;
   onAdd: (files: File[]) => void;
   getDetail?: (file: File) => string;
+  getActions?: (file: File) => ReactNode;
+  description?: string;
 }) {
   const { t } = useI18n();
   const images = accept.includes("image/");
@@ -63,9 +67,9 @@ export function LocalFileQueue({
         buttonLabel={null}
         title={images ? "点击添加图片，或拖到这里" : "点击添加 PDF，或拖到这里"}
         description={
-          images
+          description ?? (images
             ? "PNG、JPEG、WebP · 最多 20 张 · 共 30 MB"
-            : "PDF · 最多 20 个 · 共 50 MB"
+            : "PDF · 最多 20 个 · 共 50 MB")
         }
         icon={
           <span className="workspace-upload-icon">
@@ -95,6 +99,7 @@ export function LocalFileQueue({
                   </p>
                 </div>
                 <div className="workspace-file-actions">
+                  {getActions?.(file)}
                   <Button
                     size="icon"
                     variant="ghost"

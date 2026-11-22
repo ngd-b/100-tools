@@ -8,8 +8,8 @@ export async function readBitmap(file: File) {
  if(image.width*image.height>24000000||image.width>16384||image.height>16384){image.close();throw new Error('单张图片过大，请先缩小到 2400 万像素以内。');}
  return image;
 }
-export function canvasBlob(canvas: HTMLCanvasElement,type='image/png'):Promise<Blob> {
- return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('图片导出失败，请减小尺寸后重试。')),type,0.92));
+export function canvasBlob(canvas: HTMLCanvasElement,type='image/png',quality=0.92):Promise<Blob> {
+ return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('图片导出失败，请减小尺寸后重试。')),type,quality));
 }
 export function downloadBlob(blob: Blob,filename: string) {
  const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);

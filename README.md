@@ -36,7 +36,7 @@
 - 图片拼接 — 横向、纵向或网格拼图，调整顺序、间距与背景，导出 PNG/JPEG
 
 - 图片抠图 — 去除图片中的近白色背景，支持 PNG 透明背景导出
-- 图片压缩与转换 — PNG/JPEG/WebP 格式转换、质量调节、预览与文件大小对比
+- 图片压缩与转换 — 单张/批量压缩、缩放与格式转换，逐张状态、对比弹窗和 ZIP 下载
 - 图片水印 — 上传图片添加文字水印，可调位置/透明度/字号
 - 图片尺寸调整 — 调整图片宽高尺寸，保持或裁剪比例
 - 图片裁剪 — 自由裁剪图片，拖拽选择区域，实时预览
@@ -124,6 +124,8 @@ npm run audit:production
 ```
 
 `npm test` 使用 Node.js 原生 TypeScript 支持，需要 Node.js 24.22.1+（24.x），覆盖 JSON 结构对比、文本处理、工具注册和旧收藏迁移。全仓 lint 目前仍有旧工具的历史问题，详见 [验收记录](ROADMAP.md#本轮验收)。
+
+图片批量处理已扩展在现有压缩与转换入口中，不新增工具计数；实现范围见 [批量图片验收](docs/BATCH-IMAGES-VALIDATION.md)。
 
 新增的四个 P1 工具及验收范围见 [P1 工具验收](docs/P1-TOOLS-VALIDATION.md)。`npm run dev` 和 `npm run build` 会先从固定的 `pdfjs-dist` 依赖复制 worker、CMaps、字体与解码资源至 `public/pdfjs/<版本>/`；全部由本站加载，无需 CDN，生成目录不纳入 Git。
 

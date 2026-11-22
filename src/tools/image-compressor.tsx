@@ -1,139 +1,146 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { Eye, Download } from "lucide-react";
 import { useI18n } from "@/components/LanguageProvider";
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { ImageUploadZone } from "@/components/ImageUploadZone";
+import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
+import { LocalFileQueue } from "@/components/LocalFileQueue";
+import { ToolPanel, ToolHint, ToolFeedback, BusyIcon } from "@/components/ToolWorkspace";
+import { downloadBlob } from "@/lib/local-images";
+import { validateBatchImages, type ImageBatchOptions, type ProcessedImage } from "@/lib/image-batch";
 
-type Format = "webp" | "jpeg" | "png";
-type Source = { url: string; name: string; size: number };
-type Result = { url: string; size: number; format: Format; quality: number; source: string };
+type Row = { status: "pending" | "processing" | "done" | "error" | "cancelled"; result?: ProcessedImage & { url: string }; error?: string };
+const labels = { pending: "待处理", processing: "处理中…", done: "已完成", error: "处理失败", cancelled: "已取消" };
+function size(bytes: number) { return bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(2)} MB`; }
 
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+function BatchPreview({ file, result, onClose }: { file: File; result: NonNullable<Row["result"]>; onClose: () => void }) {
+  const { t } = useI18n();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const original = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const position = { left: window.scrollX, top: window.scrollY };
+    const url = URL.createObjectURL(file);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    if (original.current) original.current.src = url;
+    const modal = dialog.current;
+    modal?.showModal();
+    return () => { modal?.close(); URL.revokeObjectURL(url); document.body.style.overflow = overflow; previous?.focus({ preventScroll: true }); window.scrollTo({ ...position, behavior: "instant" }); };
+  }, [file]);
+  const reduction = (1 - result.blob.size / file.size) * 100;
+  return <dialog ref={dialog} aria-labelledby="batch-preview-title" className="m-auto max-h-[90vh] overflow-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-xl backdrop:bg-black/40" style={{ width: "calc(100% - 2rem)", maxWidth: "56rem" }} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="mb-5 flex items-start justify-between gap-4"><div className="min-w-0"><h2 id="batch-preview-title" className="font-semibold">{t("原图与处理结果")}</h2><p className="mt-1 break-all text-xs text-gray-500">{file.name}</p></div><Button variant="secondary" onClick={onClose}>{t("关闭")}</Button></div>
+    <div className="grid gap-5 sm:grid-cols-2">
+      <section><h3 className="mb-3 text-sm">{t("原始图片")} · {size(file.size)}</h3>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={original} alt={t("原始图片")} className="max-h-80 w-full rounded-lg bg-gray-50 object-contain" />
+      </section>
+      <section><h3 className="mb-3 text-sm">{t("处理结果")} · {size(result.blob.size)}</h3>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={result.url} alt={t("处理结果")} className="max-h-80 w-full rounded-lg bg-gray-50 object-contain" />
+        <p className="mt-3 text-xs text-gray-500">{result.width} × {result.height} px · {reduction >= 0 ? t("文件体积减少 {0}%", [reduction.toFixed(1)]) : t("文件体积增加 {0}%", [(-reduction).toFixed(1)])}</p>
+      </section>
+    </div>
+    <div className="mt-5 flex justify-end"><Button variant="gradient" onClick={() => downloadBlob(result.blob, result.filename)}>{t("下载图片")}</Button></div>
+  </dialog>;
 }
 
 export function ImageCompressor() {
   const { t } = useI18n();
-  const [source, setSource] = useState<Source | null>(null);
-  const [format, setFormat] = useState<Format>("webp");
+  const [files, setFiles] = useState<File[]>([]);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [format, setFormat] = useState<ImageBatchOptions["format"]>("webp");
   const [quality, setQuality] = useState(0.8);
-  const [result, setResult] = useState<Result | null>(null);
+  const [resize, setResize] = useState<ImageBatchOptions["resize"]>("original");
+  const [value, setValue] = useState("100");
+  const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<"process" | "zip">("process");
   const [error, setError] = useState("");
-  const [retry, setRetry] = useState(0);
-
-  useEffect(() => () => { if (source) URL.revokeObjectURL(source.url); }, [source]);
-
-  useEffect(() => {
-    if (!source) return;
-    let active = true;
-    let outputUrl: string | undefined;
-    const fail = () => { if (active) setError("图片处理失败，请更换图片或重试。"); };
-    const image = new Image();
-    image.onerror = fail;
-    image.onload = () => {
-      if (!active) return;
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) { fail(); return; }
-        // JPEG has no alpha channel; preserve the converter's white background.
-        if (format === "jpeg") {
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-        }
-        ctx.drawImage(image, 0, 0);
-        canvas.toBlob((blob) => {
-          if (!active) return;
-          if (!blob || blob.type !== `image/${format}`) { fail(); return; }
-          outputUrl = URL.createObjectURL(blob);
-          setResult({ url: outputUrl, size: blob.size, format, quality, source: source.url });
-        }, `image/${format}`, format === "png" ? undefined : quality);
-      } catch { fail(); }
-    };
-    image.src = source.url;
-    return () => {
-      active = false;
-      image.onload = null;
-      image.onerror = null;
-      if (outputUrl) URL.revokeObjectURL(outputUrl);
-    };
-  }, [source, format, quality, retry]);
-
-  const currentResult = result?.source === source?.url && result?.format === format && result?.quality === quality ? result : null;
-  const reduction = source && currentResult ? (1 - currentResult.size / source.size) * 100 : null;
-
-  function handleFile(file: File) {
-    setError("");
-    setResult(null);
-    setSource({ url: URL.createObjectURL(file), name: file.name.replace(/\.[^.]+$/, ""), size: file.size });
+  const [message, setMessage] = useState("");
+  const [preview, setPreview] = useState<number | null>(null);
+  const urls = useRef<string[]>([]);
+  const operation = useRef<AbortController | null>(null);
+  const running = useRef(false);
+  useEffect(() => () => { operation.current?.abort(); urls.current.forEach((url) => URL.revokeObjectURL(url)); }, []);
+  function reset(nextFiles = files) {
+    urls.current.forEach((url) => URL.revokeObjectURL(url)); urls.current = [];
+    setRows(nextFiles.map(() => ({ status: "pending" }))); setPreview(null); setError(""); setMessage("");
   }
-
-  function download() {
-    if (!source || !currentResult) return;
-    const link = document.createElement("a");
-    link.href = currentResult.url;
-    link.download = `${source.name}.${currentResult.format}`;
-    link.click();
+  function change(next: File[]) { setFiles(next); reset(next); }
+  function add(added: File[]) {
+    if (running.current || !added.length) return;
+    try { const next = [...new Set([...files, ...added])]; validateBatchImages(next); change(next); }
+    catch (error) { setError((error as Error).message); }
   }
-
-  return (
-    <div className="flex flex-col gap-6">
-      {!source ? (
-        <div className="glass-card"><ImageUploadZone onFile={handleFile} /></div>
-      ) : (
-        <>
-          <div className="glass-card">
-            <Label className="mb-3 block">{t("输出格式")}</Label>
-            <div className="flex gap-2" role="group" aria-label={t("输出格式")}>
-              {(["webp", "jpeg", "png"] as const).map((item) => (
-                <Button key={item} aria-pressed={format === item} variant={format === item ? "gradient" : "secondary"} className="flex-1" onClick={() => { if (item !== format) { setFormat(item); setResult(null); setError(""); } }}>{item.toUpperCase()}</Button>
-              ))}
-            </div>
-            {format !== "png" && (
-              <div className="mt-4">
-                <div className="mb-2 flex justify-between text-xs text-gray-500"><span>{t("质量")}</span><span>{Math.round(quality * 100)}%</span></div>
-                <Slider aria-label={t("质量")} value={[quality]} min={0.1} max={1} step={0.05} onValueChange={(value) => { const next = Array.isArray(value) ? value[0] : value; if (next !== quality) { setQuality(next); setResult(null); setError(""); } }} />
-              </div>
-            )}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="glass-card text-center">
-              <Label>{t("原始图片")}</Label>
-              <p className="mt-2 font-mono text-sm">{formatSize(source.size)}</p>
-              {/* User-provided blob URLs are previewed locally. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={source.url} alt={t("原始图片")} className="mx-auto mt-3 max-h-52 max-w-full rounded-xl object-contain" />
-            </div>
-            <div className="glass-card text-center" aria-busy={!currentResult && !error}>
-              <Label>{t("处理结果")}</Label>
-              {currentResult ? (
-                <>
-                  <p className="mt-2 font-mono text-sm">{currentResult.format.toUpperCase()} · {formatSize(currentResult.size)}</p>
-                  {reduction !== null && <p className="mt-1 text-xs text-gray-500">{reduction >= 0 ? t("文件体积减少 {0}%", [reduction.toFixed(1)]) : t("文件体积增加 {0}%", [(-reduction).toFixed(1)])}</p>}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={currentResult.url} alt={t("处理结果")} className="mx-auto mt-3 max-h-52 max-w-full rounded-xl object-contain" />
-                </>
-              ) : <p role="status" className="mt-3 text-sm text-gray-500">{error ? t("暂无结果") : t("处理中…")}</p>}
-            </div>
-          </div>
-          {error && <div className="flex flex-wrap items-center gap-3">
-            <p role="alert" className="text-sm text-red-600">{t(error)}</p>
-            <Button variant="secondary" onClick={() => { setError(""); setResult(null); setRetry((value) => value + 1); }}>{t("重试")}</Button>
-          </div>}
-          <div className="flex gap-3">
-            <Button variant="gradient" className="flex-1" disabled={!currentResult || !!error} onClick={download}>{t("下载")}</Button>
-            <Button variant="secondary" onClick={() => { setSource(null); setResult(null); setError(""); }}>{t("更换图片")}</Button>
-          </div>
-        </>
-      )}
-      <p className="rounded-2xl border border-amber-200 bg-amber-50/50 px-5 py-4 text-xs leading-relaxed text-gray-500">{t("PNG 为无损输出，不支持质量调节；JPEG 使用白色填充透明区域，WebP 支持透明。输出文件可能比原图更大，所有图片在本地处理。")}</p>
-    </div>
-  );
+  async function process() {
+    if (running.current) return;
+    running.current = true; reset(); setBusy(true); setStage("process");
+    const controller = new AbortController(); operation.current = controller;
+    try {
+      const { runImageBatch } = await import("@/lib/image-batch");
+      await runImageBatch(files, { format, quality, resize, value: Number(value) }, controller.signal, (update) => {
+        if (controller.signal.aborted) return;
+        const result = update.result ? { ...update.result, url: URL.createObjectURL(update.result.blob) } : undefined;
+        if (result) urls.current.push(result.url);
+        setRows((previous) => previous.map((row, index) => index === update.index ? { status: update.status, result, error: update.error } : row));
+      });
+    } catch (error) { if (!controller.signal.aborted) setError((error as Error).message); }
+    finally { if (!controller.signal.aborted) { running.current = false; setBusy(false); } }
+  }
+  function cancel() {
+    operation.current?.abort(); running.current = false; setBusy(false); setMessage("已取消");
+    setRows((previous) => previous.map((row) => row.status === "pending" || row.status === "processing" ? { status: "cancelled" } : row));
+  }
+  const completed = rows.flatMap((row) => row.result ? [row.result] : []);
+  async function zip() {
+    if (running.current || !completed.length) return;
+    running.current = true; setBusy(true); setStage("zip"); setError(""); setMessage("");
+    const controller = new AbortController(); operation.current = controller;
+    try {
+      const { zipBatchImages } = await import("@/lib/image-batch");
+      const blob = await zipBatchImages(completed, controller.signal);
+      if (!controller.signal.aborted) downloadBlob(blob, "processed-images.zip");
+    } catch (error) { if (!controller.signal.aborted) setError((error as Error).message || "打包失败，请尝试逐张下载。"); }
+    finally { if (!controller.signal.aborted) { running.current = false; setBusy(false); } }
+  }
+  return <div className="tool-workspace">
+    <fieldset disabled={busy}>
+      <ToolPanel title={t("图片队列")} detail={t("添加单张或多张图片，统一设置后开始处理")}>
+        <LocalFileQueue files={files} accept="image/*" onAdd={add} onChange={change} description="浏览器可读取的图片 · 最多 20 张 · 共 30 MB"
+          getDetail={(file) => t(labels[rows[files.indexOf(file)]?.status ?? "pending"])}
+          getActions={(file) => {
+            const index = files.indexOf(file), result = rows[index]?.result;
+            return result ? <>
+              <Button size="icon" variant="ghost" title={t("查看结果")} aria-label={t("查看第 {0} 项结果", [index + 1])} onClick={() => setPreview(index)}><Eye size={15} /></Button>
+              <Button size="icon" variant="ghost" title={t("下载图片")} aria-label={t("下载第 {0} 项", [index + 1])} onClick={() => downloadBlob(result.blob, result.filename)}><Download size={15} /></Button>
+            </> : null;
+          }} />
+        {!!files.length && <Button variant="ghost" onClick={() => change([])}>{t("清空队列")}</Button>}
+      </ToolPanel>
+      <ToolPanel title={t("统一处理设置")}>
+        <div className="workspace-fields">
+          <label>{t("输出格式")}<select value={format} onChange={(event) => { setFormat(event.target.value as ImageBatchOptions["format"]); reset(); }}><option value="webp">WebP</option><option value="jpeg">JPEG</option><option value="png">PNG</option></select></label>
+          <label>{t("缩放方式")}<select value={resize} onChange={(event) => { const next = event.target.value as ImageBatchOptions["resize"]; setResize(next); setValue(next === "long-edge" ? "1920" : "100"); reset(); }}><option value="original">{t("保留原始尺寸")}</option><option value="percent">{t("按比例缩放")}</option><option value="long-edge">{t("限制最长边（仅缩小）")}</option></select></label>
+          {resize !== "original" && <label>{t(resize === "percent" ? "缩放比例（%）" : "最长边（像素）")}<Input type="number" min={1} max={resize === "percent" ? 200 : 8192} value={value} onChange={(event) => { setValue(event.target.value); reset(); }} /></label>}
+        </div>
+        {format !== "png" && <label>{t("质量")} · {Math.round(quality * 100)}%<Slider aria-label={t("质量")} min={0.1} max={1} step={0.05} value={[quality]} onValueChange={(next) => { setQuality(Array.isArray(next) ? next[0] : next); reset(); }} /></label>}
+        <ToolHint>{t("更改队列或设置后需重新处理。保持宽高比；JPEG 以白色填充透明区域，PNG 不支持质量调节，输出体积可能增加。")}</ToolHint>
+        <div className="workspace-actionbar"><Button variant="gradient" disabled={!files.length} onClick={process}><BusyIcon busy={busy && stage === "process"} />{t("开始处理")}</Button></div>
+      </ToolPanel>
+    </fieldset>
+    {busy && <Button variant="secondary" onClick={cancel}>{t("取消处理")}</Button>}
+    {!!files.length && <ToolPanel title={t("处理概览")}>
+      <p role="status" className="text-sm">{t("已完成 {0}/{1} 张，失败 {2} 张，取消 {3} 张", [completed.length, files.length, rows.filter((row) => row.status === "error").length, rows.filter((row) => row.status === "cancelled").length])}</p>
+      {!!completed.length && <p className="text-xs text-gray-500">{t("成功文件总大小：{0}", [size(completed.reduce((sum, result) => sum + result.blob.size, 0))])}</p>}
+      {rows.map((row, index) => row.error ? <ToolFeedback key={index} error>{files[index]?.name}: {t(row.error)}</ToolFeedback> : null)}
+      <div className="workspace-actions"><Button variant="gradient" disabled={busy || !completed.length} onClick={zip}><BusyIcon busy={busy && stage === "zip"} />{t("打包下载成功结果")}</Button></div>
+      <p className="text-xs text-gray-500">{t("点击队列中的眼睛查看对比，点击下载图标保存单张图片。失败文件不会放入 ZIP。")}</p>
+    </ToolPanel>}
+    <ToolFeedback error>{t(error)}</ToolFeedback><ToolFeedback>{t(message)}</ToolFeedback>
+    <ToolHint>{t("本地处理 1–20 张图片，共不超过 30 MB；单张输入与输出最多 2400 万像素、16384 像素边长，成功结果合计不超过 60 MB。按队列顺序处理，失败后继续；动态图片只导出一帧，图片元数据不保留。")}</ToolHint>
+    {preview !== null && files[preview] && rows[preview]?.result && <BatchPreview file={files[preview]} result={rows[preview].result!} onClose={() => setPreview(null)} />}
+  </div>;
 }
