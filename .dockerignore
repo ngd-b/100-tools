@@ -11,3 +11,6 @@ data
 *.log
 .npm*
 .env*
+
+# Generated from dependencies by prebuild
+public/pdfjs

@@ -1,6 +1,11 @@
 import type { Tool } from "@/types/tools";
 
 export const tools: Tool[] = [
+  {"id": "pdf-organizer", "name": "PDF 拆分与页面整理", "nameEn": "PDF Page Organizer", "category": "document", "icon": "📄", "description": "按页码提取、删除、重排和旋转 PDF 页面，在浏览器本地生成新文件。", "path": "/document/organize", "tags": ["PDF", "拆分", "提取", "删除", "旋转", "排序", "split", "extract", "rotate", "reorder"]},
+  {"id": "pdf-to-image", "name": "PDF 转图片", "nameEn": "PDF to Images", "category": "document", "icon": "🖼️", "description": "将选定 PDF 页面渲染为 PNG 或 JPEG，选择分辨率，预览并逐页或打包下载。", "path": "/document/to-image", "tags": ["PDF", "图片", "PNG", "JPEG", "DPI", "渲染", "导出", "render", "image"]},
+  {"id": "chinese-converter", "name": "简繁体转换", "nameEn": "Simplified & Traditional Chinese", "category": "text", "icon": "📝", "description": "简体、台湾繁体和香港繁体互转，支持台湾地区词汇，保留段落与换行。", "path": "/text/chinese", "tags": ["简繁", "繁体", "简体", "台湾", "香港", "OpenCC", "Chinese", "traditional", "simplified"]},
+  {"id": "json-yaml", "name": "JSON ↔ YAML", "nameEn": "JSON ↔ YAML", "category": "dev", "icon": "🔄", "description": "JSON 与 YAML 安全互转，检查语法和数据类型，复制或下载转换结果。", "path": "/dev/json-yaml", "tags": ["JSON", "YAML", "YML", "转换", "语法", "配置", "convert"]},
+
   {"id": "pdf-merge", "name": "PDF 合并", "nameEn": "Merge PDFs", "category": "document", "icon": "🧰", "description": "将多个 PDF 文件按指定顺序合并，查看各文件页数，调整顺序后在浏览器本地生成并下载。", "path": "/document/merge", "tags": ["PDF 合并", "Merge PDFs", "pdf", "merge"]},
   {"id": "image-to-pdf", "name": "图片转 PDF", "nameEn": "Images to PDF", "category": "document", "icon": "🧰", "description": "将 PNG、JPEG 或 WebP 图片按顺序生成 PDF，设置 A4 或自适应页面、方向和页边距，本地下载。", "path": "/document/image-to-pdf", "tags": ["图片转 PDF", "Images to PDF", "image", "to", "pdf"]},
   {"id": "image-collage", "name": "图片拼接", "nameEn": "Image Collage", "category": "image", "icon": "🧰", "description": "将多张图片按横向、纵向或网格排列，调整顺序、尺寸、间距和背景，预览并下载拼图。", "path": "/image/collage", "tags": ["图片拼接", "Image Collage", "image", "collage"]},

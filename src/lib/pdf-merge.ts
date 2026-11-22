@@ -3,7 +3,7 @@ export function validatePdfFiles(files: {name:string;size:number}[]) {
  if(!files.length||files.length>20||files.reduce((sum,f)=>sum+f.size,0)>50*1024*1024)throw new Error('最多 20 个 PDF，总大小不超过 50 MB。');
  if(files.some(file=>!file.name.toLowerCase().endsWith('.pdf')))throw new Error('请选择 PDF 文件。');
 }
-async function loadPdf(bytes:Uint8Array){
+export async function loadPdf(bytes:Uint8Array){
  if(!bytes.length||bytes.length>50*1024*1024)throw new Error('最多 20 个 PDF，总大小不超过 50 MB。');
  let document:PDFDocument;
  try {document=await PDFDocument.load(bytes,{throwOnInvalidObject:true,updateMetadata:false});}

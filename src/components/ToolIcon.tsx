@@ -13,6 +13,7 @@ const categoryIcons: Record<string, LucideIcon> = {
 };
 
 const toolIcons: Record<string, LucideIcon> = {
+  "pdf-organizer": FileText, "pdf-to-image": Image, "chinese-converter": Type, "json-yaml": Braces,
   "color-tools": Pipette, "image-cutout": Scissors, "text-to-speech": Volume2,
   "base64-tool": Binary, "text-stats": CaseSensitive, "json-formatter": Braces,
   "timestamp-converter": Clock3, "css-shadow": Layers, "gradient-generator": Palette,

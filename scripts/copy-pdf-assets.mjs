@@ -1,0 +1,13 @@
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+const require = createRequire(import.meta.url);
+const source = dirname(require.resolve("pdfjs-dist/package.json"));
+const { version } = JSON.parse(await readFile(join(source, "package.json"), "utf8"));
+const target = new URL(`../public/pdfjs/${version}/`, import.meta.url);
+await mkdir(target, { recursive: true });
+for (const directory of ["cmaps", "standard_fonts", "wasm", "iccs"]) await cp(join(source, directory), new URL(directory, target), { recursive: true });
+await cp(join(source, "build/pdf.worker.min.mjs"), new URL("pdf.worker.min.mjs", target));
+await cp(join(source, "LICENSE"), new URL("LICENSE", target));
+await writeFile(new URL("version.json", target), JSON.stringify({ version }));
+console.log(`PDF.js ${version}: local worker, CMaps, fonts and decoders prepared.`);
