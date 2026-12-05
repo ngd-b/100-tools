@@ -1,6 +1,7 @@
 import type { Tool } from "@/types/tools";
 
 export const tools: Tool[] = [
+  {"id": "pdf-fill", "name": "PDF 填写与签名", "nameEn": "Fill and Sign PDF", "category": "document", "icon": "🖊️", "description": "在普通或扫描 PDF 上填写中文、日期和手写签名，调整位置后下载副本。", "path": "/document/fill", "tags": ["PDF", "填表", "签字", "签名", "填写", "扫描件", "fill", "sign", "form"]},
   {"id": "pdf-organizer", "name": "PDF 拆分与页面整理", "nameEn": "PDF Page Organizer", "category": "document", "icon": "📄", "description": "按页码提取、删除、重排和旋转 PDF 页面，在浏览器本地生成新文件。", "path": "/document/organize", "tags": ["PDF", "拆分", "提取", "删除", "旋转", "排序", "split", "extract", "rotate", "reorder"]},
   {"id": "pdf-to-image", "name": "PDF 转图片", "nameEn": "PDF to Images", "category": "document", "icon": "🖼️", "description": "将选定 PDF 页面渲染为 PNG 或 JPEG，选择分辨率，预览并逐页或打包下载。", "path": "/document/to-image", "tags": ["PDF", "图片", "PNG", "JPEG", "DPI", "渲染", "导出", "render", "image"]},
   {"id": "chinese-converter", "name": "简繁体转换", "nameEn": "Simplified & Traditional Chinese", "category": "text", "icon": "📝", "description": "简体、台湾繁体和香港繁体互转，支持台湾地区词汇，保留段落与换行。", "path": "/text/chinese", "tags": ["简繁", "繁体", "简体", "台湾", "香港", "OpenCC", "Chinese", "traditional", "simplified"]},

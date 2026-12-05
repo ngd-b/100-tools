@@ -2,19 +2,23 @@ import { inspectPdf } from "./pdf-merge.ts";
 import { parsePageSelection, pdfRenderSize } from "./pdf-pages.ts";
 import { canvasBlob } from "./local-images.ts";
 export type PdfImage = { page: number; blob: Blob; width: number; height: number; filename: string };
+export async function openPdfPreview(bytes: Uint8Array) {
+  const pdfjs = await import("pdfjs-dist");
+  // Versioned, same-origin worker/resources are copied from the pinned dependency.
+  const assets = `/pdfjs/${pdfjs.version}/`;
+  pdfjs.GlobalWorkerOptions.workerSrc = `${assets}pdf.worker.min.mjs`;
+  return pdfjs.getDocument({ data: bytes.slice(), cMapUrl: `${assets}cmaps/`, cMapPacked: true,
+    standardFontDataUrl: `${assets}standard_fonts/`, wasmUrl: `${assets}wasm/`, iccUrl: `${assets}iccs/`,
+    stopAtErrors: true, enableXfa: false, useSystemFonts: true });
+}
+
 export async function pdfToImages(bytes: Uint8Array, options: {
   range: string; dpi: number; format: "png" | "jpeg"; signal: AbortSignal; progress: (done: number, total: number) => void;
 }): Promise<PdfImage[]> {
   const count = await inspectPdf(bytes);
   const pages = parsePageSelection(options.range, count, 20);
   options.signal.throwIfAborted();
-  const pdfjs = await import("pdfjs-dist");
-  // Versioned, same-origin worker/resources are copied from the pinned dependency.
-  const assets = `/pdfjs/${pdfjs.version}/`;
-  pdfjs.GlobalWorkerOptions.workerSrc = `${assets}pdf.worker.min.mjs`;
-  const task = pdfjs.getDocument({ data: bytes.slice(), cMapUrl: `${assets}cmaps/`, cMapPacked: true,
-    standardFontDataUrl: `${assets}standard_fonts/`, wasmUrl: `${assets}wasm/`, iccUrl: `${assets}iccs/`,
-    stopAtErrors: true, enableXfa: false, useSystemFonts: true });
+  const task = await openPdfPreview(bytes);
   const abort = () => { void task.destroy(); };
   options.signal.addEventListener("abort", abort, { once: true });
   const results: PdfImage[] = [];

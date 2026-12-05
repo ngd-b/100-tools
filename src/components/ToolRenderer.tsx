@@ -8,6 +8,7 @@ import { ToolLoading } from "@/components/ToolLoading";
 
 // Keep imports explicit so Next.js can create a separate chunk for each tool.
 export const toolComponents: Record<string, ComponentType> = {
+  "pdf-fill": dynamic(() => import("@/tools/pdf-fill").then((mod) => mod.PdfFill), { loading: ToolLoading, ssr: false }),
   "pdf-organizer": dynamic(() => import("@/tools/pdf-organizer").then((mod) => mod.PdfOrganizer), { loading: ToolLoading, ssr: false }),
   "pdf-to-image": dynamic(() => import("@/tools/pdf-to-image").then((mod) => mod.PdfToImage), { loading: ToolLoading, ssr: false }),
   "chinese-converter": dynamic(() => import("@/tools/chinese-converter").then((mod) => mod.ChineseConverter), { loading: ToolLoading, ssr: false }),
