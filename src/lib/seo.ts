@@ -19,13 +19,18 @@ export function absoluteUrl(path: string, site: SiteConfig): string | undefined 
   return url.pathname === "/" && !url.search && !url.hash ? url.origin : url.href;
 }
 
+function languageAlternates(path: string, origin: string) {
+  const en = new URL(localePath(path, "en"), origin).href;
+  return { "zh-CN": new URL(localePath(path, "zh"), origin).href, en, "x-default": en };
+}
+
 export function createPageMetadata(page: PageDetails, site: SiteConfig, locale: Locale = "zh"): Metadata {
   const url = absoluteUrl(localePath(page.path, locale), site);
   const image = absoluteUrl("/opengraph-image", site);
   return {
     title: page.title,
     description: page.description,
-    alternates: url ? { canonical: url, languages: Object.fromEntries(locales.map((language) => [language === "zh" ? "zh-CN" : "en", absoluteUrl(localePath(page.path, language), site)!])) } : undefined,
+    alternates: site.url ? { canonical: url, languages: languageAlternates(page.path, site.url) } : undefined,
     openGraph: {
       type: "website",
       title: `${page.title} — ${site.name}`,
@@ -46,11 +51,12 @@ export function createPageMetadata(page: PageDetails, site: SiteConfig, locale: 
 }
 
 export function createSitemap(site: SiteConfig, tools: Tool[], categories: Category[]): MetadataRoute.Sitemap {
-  if (!site.url || !site.indexable) return [];
+  const origin = site.url;
+  if (!origin || !site.indexable) return [];
   const paths = ["/", ...categories.map((category) => `/category/${category.id}`), ...tools.map((tool) => tool.path)];
   return locales.flatMap((locale) => [...new Set(paths)].map((path) => ({
     url: absoluteUrl(localePath(path, locale), site)!,
-    alternates: { languages: Object.fromEntries(locales.map((language) => [language === "zh" ? "zh-CN" : "en", absoluteUrl(localePath(path, language), site)!])) },
+    alternates: { languages: languageAlternates(path, origin) },
   })));
 }
 

@@ -14,6 +14,19 @@ function meta(html, key) {
   const tag = html.match(new RegExp(`<meta\\b(?=[^>]*(?:name|property)="${key}")(?=[^>]*content="([^"]+)")[^>]*>`));
   return tag ? decode(tag[1]) : undefined;
 }
+function checkLanguageLinks(markup, canonical) {
+  const url = new URL(canonical);
+  const path = stripLocale(url.pathname);
+  const links = [...markup.matchAll(/<(?:xhtml:)?link\b[^>]*>/gi)]
+    .map(match => match[0])
+    .filter(tag => /\brel="alternate"/i.test(tag) && /\bhreflang=/i.test(tag));
+  const expected = { "zh-CN": "zh", en: "en", "x-default": "en" };
+  assert.equal(links.length, Object.keys(expected).length, canonical);
+  for (const [language, locale] of Object.entries(expected)) {
+    const link = links.find(tag => tag.match(/\bhreflang="([^"]+)"/i)?.[1] === language);
+    assert.equal(link?.match(/\bhref="([^"]+)"/i)?.[1], new URL(localePath(path, locale), url.origin).href, `${canonical}: ${language}`);
+  }
+}
 const results = [];
 for (const path of paths) {
   const locale = path.split("/")[1];
@@ -44,10 +57,7 @@ for (const path of paths) {
   const schemas = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]));
   assert.ok(schemas.length, path);
   assert.match(html, new RegExp(`<html[^>]*lang="${locale === "zh" ? "zh-CN" : "en"}"`));
-  for (const language of locales) {
-    const alternate = new URL(localePath(barePath, language), url.origin).href;
-    assert.ok(head.includes(`href="${alternate}"`), `${path}: language alternate missing`);
-  }
+  checkLanguageLinks(head, canonical);
   const tool = tools.find((item) => item.path === barePath);
   if (tool) {
     const guide = getToolGuide(tool.id, locale);
@@ -70,7 +80,15 @@ assert.equal(new Set(results.map((item) => item.description)).size, paths.length
 const sitemapResponse = await fetch(new URL("/sitemap.xml", base));
 assert.equal(sitemapResponse.status, 200);
 const sitemap = await sitemapResponse.text();
-const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => decode(match[1]));
+const entries = [...sitemap.matchAll(/<url\b[^>]*>([\s\S]*?)<\/url>/g)];
+assert.equal(entries.length, results.length, "sitemap entry count");
+const locations = entries.map(([, entry]) => {
+  const loc = entry.match(/<loc>([^<]+)<\/loc>/);
+  assert.ok(loc, "sitemap entry missing loc");
+  const canonical = decode(loc[1]);
+  checkLanguageLinks(entry, canonical);
+  return canonical;
+});
 assert.deepEqual(new Set(locations), new Set(results.map((item) => item.canonical)));
 const robotsResponse = await fetch(new URL("/robots.txt", base));
 assert.equal(robotsResponse.status, 200);

@@ -1,5 +1,9 @@
 export const categoryGuides: Record<string, { title: string; description: string; intro: string }> = {
-  document: { title: "在线文档工具：图片转 PDF 与 PDF 合并", description: "在浏览器本地生成和整理 PDF 文档，按顺序将图片转为页面或合并多个 PDF 文件。", intro: "准备打印或分享材料时，可以先将图片按顺序转成 PDF，也可以将已有 PDF 合并为一个文件。所有文件在浏览器中处理，页面尺寸、顺序和支持范围见各工具说明。" },
+  document: {
+    title: "在线 PDF 工具：填表签名、合并拆分与图片转换",
+    description: "在浏览器内填写 PDF 表格、添加手写签名、合并或拆分 PDF，也可以调整页面顺序，或在 PDF 与图片之间转换。",
+    intro: "收到要签字的 PDF 回执或扫描表格，可以打开「PDF 填写与签名」直接填好并下载。整理多份材料时可以合并文件、提取指定页或调整页序；需要用图片提交时，可将选定页面导出为 PNG 或 JPEG。",
+  },
   image: {
     title: "免费在线图片工具：压缩、裁剪、格式转换与二维码",
     description: "在线压缩图片、裁剪尺寸、添加水印、转换 PNG/JPEG/WebP、制作 GIF 和生成二维码。按图片处理任务选择工具，在浏览器中预览和下载结果。",
