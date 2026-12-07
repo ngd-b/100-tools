@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {unzipSync} from 'fflate';
-import {batchImageSize,batchImageName,validateBatchImages,validateBatchOptions,runImageBatch,zipBatchImages,MAX_BATCH_BYTES} from '../src/lib/image-batch.ts';
+import {batchImageSize,batchImageName,processBatchImage,validateBatchImages,validateBatchOptions,runImageBatch,zipBatchImages,MAX_BATCH_BYTES} from '../src/lib/image-batch.ts';
 const options={format:'png',quality:0.8,resize:'original',value:100};
 const files=()=>['photo.jpg','photo.png','photo.png'].map(name=>new File(['image'],name,{type:'image/png'}));
 
@@ -51,4 +51,110 @@ test('ZIP downloads preserve names and bytes, and reject empty, duplicate or can
  await assert.rejects(()=>zipBatchImages([images[0],images[0]],new AbortController().signal));
  await assert.rejects(()=>zipBatchImages([{...images[0],filename:'../bad.png'}],new AbortController().signal));
  const controller=new AbortController();controller.abort();await assert.rejects(()=>zipBatchImages(images,controller.signal),{name:'AbortError'});
+});
+
+test('target size validates KB and retries PNG encoding until the actual blob fits', async (t) => {
+  for (const targetKB of [0, -1, 0.5, Infinity, NaN]) {
+    assert.throws(() => validateBatchOptions({...options, targetKB}), /KB/);
+  }
+
+  let encodes = 0;
+  const bitmap = {width: 128, height: 64, close() {}};
+  const canvas = {
+    getContext: () => ({drawImage() {}}),
+    toBlob(callback, type) {
+      encodes++;
+      callback(new Blob([new Uint8Array(this.width * this.height)], {type}));
+    },
+  };
+  Object.defineProperties(globalThis, {
+    createImageBitmap: {configurable: true, value: async () => bitmap},
+    document: {configurable: true, value: {createElement: () => canvas}},
+  });
+  t.after(() => {
+    delete globalThis.createImageBitmap;
+    delete globalThis.document;
+  });
+  const signal = new AbortController().signal;
+  const compress = (targetKB) => processBatchImage(files()[0], {...options, targetKB}, signal);
+  const original = await compress(8);
+  assert.equal(encodes, 1);
+  assert.deepEqual([original.width, original.height], [128, 64]);
+  const smaller = await compress(2);
+  assert.ok(encodes > 2);
+  assert.equal(smaller.blob.type, 'image/png');
+  assert.ok(smaller.blob.size <= 2048);
+  assert.equal(smaller.width, smaller.height * 2);
+});
+
+test('exact width and height respect dimension and pixel limits', () => {
+  const settings = {...options, resize: 'exact', value: 512, height: 240};
+  assert.deepEqual(batchImageSize(200, 300, settings), {width: 512, height: 240});
+  for (const height of [undefined, 0, 1.5, 16385]) {
+    assert.throws(() => validateBatchOptions({...settings, height}));
+  }
+  assert.throws(() => batchImageSize(1, 1, {...settings, value: 5000, height: 5000}), /2400/);
+});
+
+test('a static PNG already at the limit retains its bytes; APNG uses the encoder', async t => {
+  const bitmap = {width: 1, height: 1, close() {}};
+  Object.defineProperty(globalThis, 'createImageBitmap', {value: async () => bitmap, configurable: true});
+  t.after(() => { delete globalThis.createImageBitmap; });
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jT3sAAAAASUVORK5CYII=', 'base64');
+  const file = new File([png], 'sample.png');
+  const settings = {...options, format: 'auto', targetKB: 1};
+  const signal = new AbortController().signal;
+  const events = [];
+  await runImageBatch([file], settings, signal, event => events.push(event));
+  const {result} = events.at(-1);
+  assert.equal(result.keptOriginal, true);
+  assert.equal(result.blob.type, 'image/png');
+  assert.equal(result.filename, '001-sample.png');
+  assert.deepEqual(Buffer.from(await result.blob.arrayBuffer()), png);
+
+  // Insert an animation control chunk after IHDR. The bitmap decoder is mocked.
+  const animation = Buffer.alloc(20);
+  animation.writeUInt32BE(8);
+  animation.write('acTL', 4);
+  const apng = new File([png.subarray(0, 33), animation, png.subarray(33)], 'animated.png');
+  const canvas = {
+    getContext: () => ({drawImage() {}}),
+    toBlob: callback => callback(new Blob(['frame'], {type: 'image/png'})),
+  };
+  Object.defineProperty(globalThis, 'document', {configurable: true, value: {createElement: () => canvas}});
+  t.after(() => { delete globalThis.document; });
+  const frame = await processBatchImage(apng, settings, signal);
+  assert.ok(!frame.keptOriginal);
+  assert.equal(await frame.blob.text(), 'frame');
+});
+
+test('cancelling fixed-size PNG compression terminates the worker and releases the canvas', async t => {
+  const controller = new AbortController();
+  let closed = false, terminated = false;
+  const bitmap = {width: 128, height: 64, close() { closed = true; }};
+  const pixels = new Uint8ClampedArray(bitmap.width * bitmap.height * 4);
+  const canvas = {
+    getContext: () => ({drawImage() {}, getImageData: () => ({data: pixels})}),
+    toBlob: callback => callback(new Blob([pixels], {type: 'image/png'})),
+  };
+  class PendingWorker {
+    postMessage() { queueMicrotask(() => controller.abort()); }
+    terminate() { terminated = true; }
+  }
+  Object.defineProperties(globalThis, {
+    createImageBitmap: {configurable: true, value: async () => bitmap},
+    document: {configurable: true, value: {createElement: () => canvas}},
+    Worker: {configurable: true, value: PendingWorker},
+  });
+  t.after(() => {
+    delete globalThis.createImageBitmap;
+    delete globalThis.document;
+    delete globalThis.Worker;
+  });
+  await assert.rejects(processBatchImage(files()[0], {
+    ...options, targetKB: 1, lockDimensions: true,
+  }, controller.signal), {name: 'AbortError'});
+  assert.ok(terminated);
+  assert.ok(closed);
+  assert.deepEqual([canvas.width, canvas.height], [0, 0]);
 });

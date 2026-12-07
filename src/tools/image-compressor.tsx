@@ -52,15 +52,19 @@ export function ImageCompressor() {
   const { t } = useI18n();
   const [files, setFiles] = useState<File[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
-  const [format, setFormat] = useState<ImageBatchOptions["format"]>("webp");
+  const [format, setFormat] = useState<ImageBatchOptions["format"]>("auto");
+  const [targetKB, setTargetKB] = useState("");
   const [quality, setQuality] = useState(0.8);
   const [resize, setResize] = useState<ImageBatchOptions["resize"]>("original");
   const [value, setValue] = useState("100");
+  const [height, setHeight] = useState("512");
+  const [lockDimensions, setLockDimensions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<"process" | "zip">("process");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [preview, setPreview] = useState<number | null>(null);
+  const targetInput = useRef<HTMLInputElement>(null);
   const urls = useRef<string[]>([]);
   const operation = useRef<AbortController | null>(null);
   const running = useRef(false);
@@ -76,12 +80,12 @@ export function ImageCompressor() {
     catch (error) { setError((error as Error).message); }
   }
   async function process() {
-    if (running.current) return;
+    if (running.current || !targetInput.current?.reportValidity()) return;
     running.current = true; reset(); setBusy(true); setStage("process");
     const controller = new AbortController(); operation.current = controller;
     try {
       const { runImageBatch } = await import("@/lib/image-batch");
-      await runImageBatch(files, { format, quality, resize, value: Number(value) }, controller.signal, (update) => {
+      await runImageBatch(files, { format, quality, resize, value: Number(value), height: Number(height), lockDimensions, targetKB: targetKB ? Number(targetKB) : undefined }, controller.signal, (update) => {
         if (controller.signal.aborted) return;
         const result = update.result ? { ...update.result, url: URL.createObjectURL(update.result.blob) } : undefined;
         if (result) urls.current.push(result.url);
@@ -110,7 +114,10 @@ export function ImageCompressor() {
     <fieldset disabled={busy}>
       <ToolPanel title={t("图片队列")} detail={t("添加单张或多张图片，统一设置后开始处理")}>
         <LocalFileQueue files={files} accept="image/*" onAdd={add} onChange={change} description="浏览器可读取的图片 · 最多 20 张 · 共 30 MB"
-          getDetail={(file) => t(labels[rows[files.indexOf(file)]?.status ?? "pending"])}
+          getDetail={(file) => {
+            const row = rows[files.indexOf(file)];
+            return row?.result ? `${t(row.result.keptOriginal ? (targetKB ? "原图已达标" : "已保留原图") : "已完成")} · ${row.result.width} × ${row.result.height} px · ${size(row.result.blob.size)}` : t(labels[row?.status ?? "pending"]);
+          }}
           getActions={(file) => {
             const index = files.indexOf(file), result = rows[index]?.result;
             return result ? <>
@@ -122,12 +129,21 @@ export function ImageCompressor() {
       </ToolPanel>
       <ToolPanel title={t("统一处理设置")}>
         <div className="workspace-fields">
-          <label>{t("输出格式")}<select value={format} onChange={(event) => { setFormat(event.target.value as ImageBatchOptions["format"]); reset(); }}><option value="webp">WebP</option><option value="jpeg">JPEG</option><option value="png">PNG</option></select></label>
-          <label>{t("缩放方式")}<select value={resize} onChange={(event) => { const next = event.target.value as ImageBatchOptions["resize"]; setResize(next); setValue(next === "long-edge" ? "1920" : "100"); reset(); }}><option value="original">{t("保留原始尺寸")}</option><option value="percent">{t("按比例缩放")}</option><option value="long-edge">{t("限制最长边（仅缩小）")}</option></select></label>
-          {resize !== "original" && <label>{t(resize === "percent" ? "缩放比例（%）" : "最长边（像素）")}<Input type="number" min={1} max={resize === "percent" ? 200 : 8192} value={value} onChange={(event) => { setValue(event.target.value); reset(); }} /></label>}
+          <label>{t("输出格式")}<select value={format} onChange={(event) => { setFormat(event.target.value as ImageBatchOptions["format"]); reset(); }}><option value="auto">{t("保持原格式")}</option><option value="webp">WebP</option><option value="jpeg">JPEG</option><option value="png">PNG</option></select></label>
+          <label>{t("每张目标大小（KB）")}<Input ref={targetInput} type="number" min={1} step={1} placeholder={t("不限，例如 200")} value={targetKB} onChange={(event) => { setTargetKB(event.target.value); reset(); }} /></label>
+          <label>{t("缩放方式")}<select value={resize} onChange={(event) => { const next = event.target.value as ImageBatchOptions["resize"]; setResize(next); setValue(next === "long-edge" ? "1920" : next === "exact" ? "512" : "100"); reset(); }}><option value="original">{t(targetKB && !lockDimensions ? "从原始尺寸开始" : "保留原始尺寸")}</option><option value="percent">{t("按比例缩放")}</option><option value="long-edge">{t("限制最长边（仅缩小）")}</option><option value="exact">{t("指定宽高（等比留边）")}</option></select></label>
+          {(resize === "percent" || resize === "long-edge") && <label>{t(resize === "percent" ? "缩放比例（%）" : "最长边（像素）")}<Input type="number" min={1} max={resize === "percent" ? 200 : 8192} value={value} onChange={(event) => { setValue(event.target.value); reset(); }} /></label>}
+          {resize === "exact" && <>
+            <label>{t("宽度（像素）")}<Input type="number" min={1} max={16384} value={value} onChange={(event) => { setValue(event.target.value); reset(); }} /></label>
+            <label>{t("高度（像素）")}<Input type="number" min={1} max={16384} value={height} onChange={(event) => { setHeight(event.target.value); reset(); }} /></label>
+          </>}
         </div>
-        {format !== "png" && <label>{t("质量")} · {Math.round(quality * 100)}%<Slider aria-label={t("质量")} min={0.1} max={1} step={0.05} value={[quality]} onValueChange={(next) => { setQuality(Array.isArray(next) ? next[0] : next); reset(); }} /></label>}
-        <ToolHint>{t("更改队列或设置后需重新处理。保持宽高比；JPEG 以白色填充透明区域，PNG 不支持质量调节，输出体积可能增加。")}</ToolHint>
+        {targetKB && resize !== "exact" && <label className="flex items-center gap-2"><input type="checkbox" checked={lockDimensions} onChange={(event) => { setLockDimensions(event.target.checked); reset(); }} />{t("锁定输出尺寸")}</label>}
+        {(format === "jpeg" || format === "webp" || (format === "auto" && files.some(file => /image\/(jpeg|webp)/i.test(file.type) || /\.(jpe?g|webp)$/i.test(file.name)))) && <label>{t("JPEG / WebP 质量")} · {Math.round(quality * 100)}%<Slider aria-label={t("质量")} min={0.1} max={1} step={0.05} value={[quality]} onValueChange={(next) => { setQuality(Array.isArray(next) ? next[0] : next); reset(); }} /></label>}
+        {format === "auto" && <ToolHint>{t("PNG、JPEG、WebP 保持原格式，其他图片导出为 PNG。")}</ToolHint>}
+        {targetKB && <ToolHint>{t(resize === "exact" || lockDimensions
+          ? "超出上限时，PNG 会减少颜色，JPEG 和 WebP 会降低质量。仍超限会提示调整。"
+          : "超出上限时会等比缩小。要保留像素尺寸，可勾选锁定输出尺寸。")}</ToolHint>}
         <div className="workspace-actionbar"><Button variant="gradient" disabled={!files.length} onClick={process}><BusyIcon busy={busy && stage === "process"} />{t("开始处理")}</Button></div>
       </ToolPanel>
     </fieldset>
@@ -140,7 +156,7 @@ export function ImageCompressor() {
       <p className="text-xs text-gray-500">{t("点击队列中的眼睛查看对比，点击下载图标保存单张图片。失败文件不会放入 ZIP。")}</p>
     </ToolPanel>}
     <ToolFeedback error>{t(error)}</ToolFeedback><ToolFeedback>{t(message)}</ToolFeedback>
-    <ToolHint>{t("本地处理 1–20 张图片，共不超过 30 MB；单张输入与输出最多 2400 万像素、16384 像素边长，成功结果合计不超过 60 MB。按队列顺序处理，失败后继续；动态图片只导出一帧，图片元数据不保留。")}</ToolHint>
+    <ToolHint>{t("本地处理 1–20 张图片，共不超过 30 MB；单张输入与输出最多 2400 万像素、16384 像素边长，成功结果合计不超过 60 MB。按队列顺序处理，失败后继续；重新编码时仅导出一帧并移除元数据，保留原图时也保留其元数据。")}</ToolHint>
     {preview !== null && files[preview] && rows[preview]?.result && <BatchPreview file={files[preview]} result={rows[preview].result!} onClose={() => setPreview(null)} />}
   </div>;
 }
