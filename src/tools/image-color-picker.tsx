@@ -1,5 +1,6 @@
 "use client";
 
+import { OriginalImageInfo } from "@/components/OriginalImageInfo";
 import { useI18n } from "@/components/LanguageProvider";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ interface ColorEntry {
 
 export function ImageColorPicker() {
   const { t } = useI18n();
+  const [sourceBytes, setSourceBytes] = useState(0);
   const [imageUrl, setImageUrl] = useState("");
   const [zoom, setZoom] = useState(1);
   const [pickedColors, setPickedColors] = useState<ColorEntry[]>([]);
@@ -34,8 +36,7 @@ export function ImageColorPicker() {
   const [hasCursor, setHasCursor] = useState(false);
 
   // Image info
-  const [origW, setOrigW] = useState(0);
-  const [origH, setOrigH] = useState(0);
+  const [dimensions, setDimensions] = useState<{ width: number; height: number } | { unavailable: boolean }>({ unavailable: false });
   const [displayW, setDisplayW] = useState(0);
   const [displayH, setDisplayH] = useState(0);
 
@@ -70,7 +71,9 @@ export function ImageColorPicker() {
 
   const handleFile = useCallback((file: File) => {
     const url = URL.createObjectURL(file);
+    setSourceBytes(file.size);
     setImageUrl(url);
+    setDimensions({ unavailable: false });
     // Don't clear pickedColors — preserve them across image changes
     setZoom(1);
     setHasCursor(false);
@@ -82,10 +85,10 @@ export function ImageColorPicker() {
     isDragging.current = false;
 
     const img = new Image();
+    imageRef.current = img;
     img.onload = () => {
-      imageRef.current = img;
-      setOrigW(img.width);
-      setOrigH(img.height);
+      if (imageRef.current !== img) return;
+      setDimensions({ width: img.naturalWidth, height: img.naturalHeight });
 
       const scale = Math.min(CANVAS_W / img.width, CANVAS_H / img.height, 1);
       const w = Math.round(img.width * scale);
@@ -98,6 +101,7 @@ export function ImageColorPicker() {
       canvas.height = h;
       canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
     };
+    img.onerror = () => { if (imageRef.current === img) setDimensions({ unavailable: true }); };
     img.src = url;
   }, []);
 
@@ -113,7 +117,7 @@ export function ImageColorPicker() {
 
   const drawLoupe = useCallback((canvasX: number, canvasY: number, color: string) => {
     const canvas = loupeCanvasRef.current;
-    if (!canvas || !imageRef.current) return;
+    if (!canvas || !imageRef.current?.naturalWidth) return;
     const ctx = canvas.getContext("2d")!;
     const size = LOUPE_SIZE;
     canvas.width = size;
@@ -459,11 +463,10 @@ export function ImageColorPicker() {
           </div>
 
           {/* Image info */}
-          {origW > 0 && (
-            <div className="mb-4 text-center text-xs text-gray-400">
-              {t("原图")}{origW} × {origH}{t("px · 显示 ")}{displayW} × {displayH}px
-            </div>
-          )}
+          <div className="mb-4 text-center text-xs text-gray-400">
+            <OriginalImageInfo bytes={sourceBytes} {...dimensions} />
+            {"width" in dimensions && <> · {t("显示尺寸")} {displayW} × {displayH} px</>}
+          </div>
 
           {/* Picked Colors */}
           {pickedColors.length > 0 && (

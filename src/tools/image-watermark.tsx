@@ -1,5 +1,6 @@
 "use client";
 
+import { OriginalImageInfo } from "@/components/OriginalImageInfo";
 import { useI18n } from "@/components/LanguageProvider";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,7 @@ function renderWatermark(
 
 export function ImageWatermark() {
   const { t } = useI18n();
+  const [sourceBytes, setSourceBytes] = useState(0);
   const [imageUrl, setImageUrl] = useState("");
   const [text, setText] = useState("© 100-tools");
   const [fontSize, setFontSize] = useState(24);
@@ -89,6 +91,7 @@ export function ImageWatermark() {
   const handleFile = useCallback((file: File) => {
     setResultUrl("");
     const url = URL.createObjectURL(file);
+    setSourceBytes(file.size);
     setImageUrl(url);
     const img = new Image();
     img.onload = () => {
@@ -164,7 +167,7 @@ export function ImageWatermark() {
             <Label className="mb-4 block">{t("对比预览")}</Label>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="text-center">
-                <p className="mb-2 text-xs text-gray-400">{t("原始图片")}</p>
+                <p className="mb-2 text-xs text-gray-400"><OriginalImageInfo bytes={sourceBytes} src={imageUrl} /></p>
                 <img src={imageUrl} alt="original" className="max-h-[250px] w-full rounded-xl object-contain bg-gray-50" />
               </div>
               <div className="text-center">

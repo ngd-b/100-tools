@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -10,26 +10,45 @@ import {
   X,
 } from "lucide-react";
 import { useI18n } from "@/components/LanguageProvider";
+import { OriginalImageInfo } from "./OriginalImageInfo";
 import { ImageUploadZone } from "@/components/ImageUploadZone";
 import { Button } from "@/components/ui/button";
 
-function FilePreview({ file }: { file: File }) {
+function FileSummary({ file, index, images, detail }: { file: File; index: number; images: boolean; detail?: string }) {
   const ref = useRef<HTMLImageElement>(null);
+  const [loaded, setLoaded] = useState<{ file: File; width: number; height: number } | null>(null);
   useEffect(() => {
-    if (!file.type.startsWith("image/")) return;
+    const image = ref.current;
+    if (!image) return;
     const url = URL.createObjectURL(file);
-    if (ref.current) ref.current.src = url;
-    return () => URL.revokeObjectURL(url);
+    image.onload = () => setLoaded({ file, width: image.naturalWidth, height: image.naturalHeight });
+    image.onerror = () => setLoaded({ file, width: 0, height: 0 });
+    image.src = url;
+    return () => {
+      image.onload = null;
+      image.onerror = null;
+      URL.revokeObjectURL(url);
+    };
   }, [file]);
-  return file.type.startsWith("image/") ? (
-    // Local file thumbnail, released when the file is removed.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img ref={ref} className="workspace-file-preview" alt="" />
-  ) : (
-    <span className="workspace-file-preview">
-      <FileText size={20} aria-hidden="true" />
-    </span>
-  );
+  const dimensions = loaded?.file === file && loaded.width > 0
+    ? { width: loaded.width, height: loaded.height }
+    : { unavailable: loaded?.file === file };
+  return <>
+    {images ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img ref={ref} className="workspace-file-preview" alt="" />
+    ) : (
+      <span className="workspace-file-preview"><FileText size={20} aria-hidden="true" /></span>
+    )}
+    <div className="min-w-0 flex-1">
+      <p className="workspace-file-name" title={file.name}>{index + 1}. {file.name}</p>
+      <p className="workspace-file-meta">
+        {images ? <OriginalImageInfo bytes={file.size} {...dimensions} />
+          : file.size < 1048576 ? `${(file.size / 1024).toFixed(1)} KB` : `${(file.size / 1048576).toFixed(1)} MB`}
+        {detail && ` · ${detail}`}
+      </p>
+    </div>
+  </>;
 }
 
 export function LocalFileQueue({
@@ -86,18 +105,7 @@ export function LocalFileQueue({
           <ol className="workspace-file-list">
             {files.map((file, index) => (
               <li key={`${file.name}-${index}`} className="workspace-file">
-                <FilePreview file={file} />
-                <div className="min-w-0 flex-1">
-                  <p className="workspace-file-name" title={file.name}>
-                    {index + 1}. {file.name}
-                  </p>
-                  <p className="workspace-file-meta">
-                    {file.size < 1048576
-                      ? `${(file.size / 1024).toFixed(1)} KB`
-                      : `${(file.size / 1048576).toFixed(1)} MB`}
-                    {getDetail ? ` · ${getDetail(file)}` : ""}
-                  </p>
-                </div>
+                <FileSummary file={file} index={index} images={images} detail={getDetail?.(file)} />
                 <div className="workspace-file-actions">
                   {getActions?.(file)}
                   <Button

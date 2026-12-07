@@ -1,5 +1,6 @@
 "use client";
 
+import { OriginalImageInfo } from "@/components/OriginalImageInfo";
 import { useI18n } from "@/components/LanguageProvider";
 import { useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import { Label } from "@/components/ui/label";
 
 export function ImageCutoutTool() {
   const { t } = useI18n();
+  const [sourceBytes, setSourceBytes] = useState(0);
   const [image, setImage] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -17,7 +19,7 @@ export function ImageCutoutTool() {
     const file = e.dataTransfer.files[0];
     if (file && file.type.startsWith("image/")) {
       const reader = new FileReader();
-      reader.onload = () => setImage(reader.result as string);
+      reader.onload = () => { setSourceBytes(file.size); setImage(reader.result as string); };
       reader.readAsDataURL(file);
       setResult(null);
       setError(null);
@@ -28,7 +30,7 @@ export function ImageCutoutTool() {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = () => setImage(reader.result as string);
+      reader.onload = () => { setSourceBytes(file.size); setImage(reader.result as string); };
       reader.readAsDataURL(file);
       setResult(null);
       setError(null);
@@ -100,9 +102,10 @@ export function ImageCutoutTool() {
           <div className="glass-card mb-6">
             <img
               src={image}
-              alt="uploaded"
+              alt={t("原始图片")}
               className="mx-auto max-h-72 rounded-lg"
             />
+            <p className="mt-2 text-center text-xs text-muted-foreground"><OriginalImageInfo bytes={sourceBytes} src={image} /></p>
           </div>
 
           {/* Action Buttons */}

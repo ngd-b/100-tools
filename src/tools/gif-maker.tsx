@@ -1,5 +1,6 @@
 "use client";
 
+import { OriginalImageInfo } from "@/components/OriginalImageInfo";
 import { useI18n } from "@/components/LanguageProvider";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { Slider } from "@/components/ui/slider";
 // --- Tool Component ---
 interface GifFrame {
   url: string;
-  name: string;
+  bytes: number;
   delay: number;
 }
 
@@ -41,7 +42,7 @@ export function GifMaker() {
     for (const file of files) {
       if (!file.type.startsWith("image/")) continue;
       const url = URL.createObjectURL(file);
-      newFrames.push({ url, name: file.name, delay: frameDelay });
+      newFrames.push({ url, bytes: file.size, delay: frameDelay });
     }
     if (newFrames.length > 0) {
       setFrames((prev) => [...prev, ...newFrames]);
@@ -89,6 +90,7 @@ export function GifMaker() {
 
   const removeFrame = (index: number) => {
     setFrames((prev) => prev.filter((_, i) => i !== index));
+    setActiveFrame((current) => Math.max(0, current - Number(index <= current)));
   };
 
   const generateGif = async () => {
@@ -173,11 +175,12 @@ export function GifMaker() {
             <div className="flex gap-2 overflow-x-auto pb-2">
               {frames.map((frame, i) => (
                 <div
-                  key={i}
-                  className={`relative flex-shrink-0 cursor-pointer rounded-lg border-2 overflow-hidden ${i === activeFrame ? "border-blue-500" : "border-transparent"}`}
+                  key={frame.url}
+                  className={`relative w-36 flex-shrink-0 cursor-pointer rounded-lg border-2 overflow-hidden ${i === activeFrame ? "border-blue-500" : "border-transparent"}`}
                   onClick={() => setActiveFrame(i)}
                 >
-                  <img src={frame.url} alt={t(`frame ${i + 1}`)} className="h-16 w-16 object-cover" />
+                  <img src={frame.url} alt={t(`frame ${i + 1}`)} className="h-16 w-full object-cover" />
+                  <p className="px-2 py-1 text-xs text-muted-foreground"><OriginalImageInfo bytes={frame.bytes} src={frame.url} /></p>
                   <span className="absolute top-0.5 left-1 text-[10px] font-bold text-white drop-shadow">
                     {i + 1}
                   </span>

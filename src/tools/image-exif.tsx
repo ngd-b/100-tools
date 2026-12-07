@@ -1,7 +1,8 @@
 "use client";
 
+import { OriginalImageInfo } from "@/components/OriginalImageInfo";
 import { useI18n } from "@/components/LanguageProvider";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import * as exifr from "exifr";
 import { Button } from "@/components/ui/button";
 import { ImageUploadZone } from "@/components/ImageUploadZone";
@@ -14,12 +15,19 @@ interface ExifGroup {
 
 export function ImageExif() {
   const { t } = useI18n();
+  const currentUrl = useRef("");
+  const [sourceBytes, setSourceBytes] = useState(0);
   const [imageUrl, setImageUrl] = useState("");
   const [filename, setFilename] = useState("");
   const [exifGroups, setExifGroups] = useState<ExifGroup[]>([]);
   const [rawExif, setRawExif] = useState<Record<string, unknown> | null>(null);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => () => {
+    URL.revokeObjectURL(currentUrl.current);
+    currentUrl.current = "";
+  }, []);
 
   const handleFile = useCallback(async (file: File) => {
     if (!file.type.startsWith("image/")) return;
@@ -29,6 +37,9 @@ export function ImageExif() {
     setRawExif(null);
 
     const url = URL.createObjectURL(file);
+    URL.revokeObjectURL(currentUrl.current);
+    currentUrl.current = url;
+    setSourceBytes(file.size);
     setImageUrl(url);
     setProcessing(true);
 
@@ -46,9 +57,9 @@ export function ImageExif() {
         interop: true,
       });
 
+      if (currentUrl.current !== url) return;
       if (!exif) {
         setError("该图片不包含 EXIF 信息");
-        setProcessing(false);
         return;
       }
 
@@ -56,9 +67,9 @@ export function ImageExif() {
       const groups = parseExifData(exif);
       setExifGroups(groups);
     } catch {
-      setError("读取 EXIF 信息失败，图片可能不包含元数据");
+      if (currentUrl.current === url) setError("读取 EXIF 信息失败，图片可能不包含元数据");
     } finally {
-      setProcessing(false);
+      if (currentUrl.current === url) setProcessing(false);
     }
   }, []);
 
@@ -75,6 +86,7 @@ export function ImageExif() {
             </svg>
           }
         />
+        {imageUrl && <p className="mt-3 text-xs text-muted-foreground"><OriginalImageInfo bytes={sourceBytes} src={imageUrl} /></p>}
       </div>
 
       {/* Loading */}

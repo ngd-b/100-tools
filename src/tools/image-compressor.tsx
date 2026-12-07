@@ -2,22 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Eye, Download } from "lucide-react";
+import { OriginalImageInfo } from "@/components/OriginalImageInfo";
 import { useI18n } from "@/components/LanguageProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { LocalFileQueue } from "@/components/LocalFileQueue";
 import { ToolPanel, ToolHint, ToolFeedback, BusyIcon } from "@/components/ToolWorkspace";
-import { downloadBlob } from "@/lib/local-images";
+import { downloadBlob, formatImageBytes as size } from "@/lib/local-images";
 import { validateBatchImages, type ImageBatchOptions, type ProcessedImage } from "@/lib/image-batch";
 
 type Row = { status: "pending" | "processing" | "done" | "error" | "cancelled"; result?: ProcessedImage & { url: string }; error?: string };
 const labels = { pending: "待处理", processing: "处理中…", done: "已完成", error: "处理失败", cancelled: "已取消" };
-function size(bytes: number) { return bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(2)} MB`; }
 
 function BatchPreview({ file, result, onClose }: { file: File; result: NonNullable<Row["result"]>; onClose: () => void }) {
   const { t } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
+  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const original = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -34,9 +35,9 @@ function BatchPreview({ file, result, onClose }: { file: File; result: NonNullab
   return <dialog ref={dialog} aria-labelledby="batch-preview-title" className="m-auto max-h-[90vh] overflow-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-xl backdrop:bg-black/40" style={{ width: "calc(100% - 2rem)", maxWidth: "56rem" }} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="mb-5 flex items-start justify-between gap-4"><div className="min-w-0"><h2 id="batch-preview-title" className="font-semibold">{t("原图与处理结果")}</h2><p className="mt-1 break-all text-xs text-gray-500">{file.name}</p></div><Button variant="secondary" onClick={onClose}>{t("关闭")}</Button></div>
     <div className="grid gap-5 sm:grid-cols-2">
-      <section><h3 className="mb-3 text-sm">{t("原始图片")} · {size(file.size)}</h3>
+      <section><h3 className="mb-3 text-sm"><OriginalImageInfo bytes={file.size} {...dimensions} /></h3>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={original} alt={t("原始图片")} className="max-h-80 w-full rounded-lg bg-gray-50 object-contain" />
+        <img ref={original} onLoad={({ currentTarget }) => setDimensions({ width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })} alt={t("原始图片")} className="max-h-80 w-full rounded-lg bg-gray-50 object-contain" />
       </section>
       <section><h3 className="mb-3 text-sm">{t("处理结果")} · {size(result.blob.size)}</h3>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -137,13 +138,29 @@ export function ImageCompressor() {
             <label>{t("宽度（像素）")}<Input type="number" min={1} max={16384} value={value} onChange={(event) => { setValue(event.target.value); reset(); }} /></label>
             <label>{t("高度（像素）")}<Input type="number" min={1} max={16384} value={height} onChange={(event) => { setHeight(event.target.value); reset(); }} /></label>
           </>}
+          {targetKB && (
+            <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2">
+              {resize !== "exact" && (
+                <label className="workspace-toggle w-fit">
+                  <input
+                    type="checkbox"
+                    checked={lockDimensions}
+                    aria-describedby="compression-size-hint"
+                    onChange={(event) => { setLockDimensions(event.target.checked); reset(); }}
+                  />
+                  <span>{t("保持所选宽高")}</span>
+                </label>
+              )}
+              <p id="compression-size-hint" className="text-xs text-muted-foreground">
+                {t(resize === "exact" || lockDimensions
+                  ? "超出目标大小时，保留宽高，尝试减少 PNG 颜色或降低 JPEG、WebP 质量。"
+                  : "超出目标大小时会等比缩小图片。勾选可保留所选宽高。")}
+              </p>
+            </div>
+          )}
         </div>
-        {targetKB && resize !== "exact" && <label className="flex items-center gap-2"><input type="checkbox" checked={lockDimensions} onChange={(event) => { setLockDimensions(event.target.checked); reset(); }} />{t("锁定输出尺寸")}</label>}
         {(format === "jpeg" || format === "webp" || (format === "auto" && files.some(file => /image\/(jpeg|webp)/i.test(file.type) || /\.(jpe?g|webp)$/i.test(file.name)))) && <label>{t("JPEG / WebP 质量")} · {Math.round(quality * 100)}%<Slider aria-label={t("质量")} min={0.1} max={1} step={0.05} value={[quality]} onValueChange={(next) => { setQuality(Array.isArray(next) ? next[0] : next); reset(); }} /></label>}
         {format === "auto" && <ToolHint>{t("PNG、JPEG、WebP 保持原格式，其他图片导出为 PNG。")}</ToolHint>}
-        {targetKB && <ToolHint>{t(resize === "exact" || lockDimensions
-          ? "超出上限时，PNG 会减少颜色，JPEG 和 WebP 会降低质量。仍超限会提示调整。"
-          : "超出上限时会等比缩小。要保留像素尺寸，可勾选锁定输出尺寸。")}</ToolHint>}
         <div className="workspace-actionbar"><Button variant="gradient" disabled={!files.length} onClick={process}><BusyIcon busy={busy && stage === "process"} />{t("开始处理")}</Button></div>
       </ToolPanel>
     </fieldset>

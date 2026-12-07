@@ -1,5 +1,6 @@
 "use client";
 
+import { OriginalImageInfo } from "@/components/OriginalImageInfo";
 import { useI18n } from "@/components/LanguageProvider";
 import { useState, useCallback, useRef, useLayoutEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ interface CropRect {
 
 export function ImageCrop() {
   const { t } = useI18n();
+  const [sourceBytes, setSourceBytes] = useState(0);
   const [imageUrl, setImageUrl] = useState("");
   const [crop, setCrop] = useState<CropRect | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -105,6 +107,7 @@ export function ImageCrop() {
 
   const handleFile = useCallback((file: File) => {
     const url = URL.createObjectURL(file);
+    setSourceBytes(file.size);
     setImageUrl(url);
     setCrop(null);
     setPreviewUrl("");
@@ -191,6 +194,7 @@ export function ImageCrop() {
               />
               </div>
             </div>
+            <p className="mt-2 text-xs text-muted-foreground"><OriginalImageInfo bytes={sourceBytes} src={imageUrl} /></p>
             {cropPx && (
               <p className="mt-2 font-mono text-xs text-gray-400">
                 {t("裁剪区域:")}{cropPx.w} x {cropPx.h} px

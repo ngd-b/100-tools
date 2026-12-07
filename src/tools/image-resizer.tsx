@@ -1,7 +1,9 @@
 "use client";
 
+import { formatImageBytes } from "@/lib/local-images";
+import { OriginalImageInfo } from "@/components/OriginalImageInfo";
 import { useI18n } from "@/components/LanguageProvider";
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ImageUploadZone } from "@/components/ImageUploadZone";
@@ -10,8 +12,10 @@ import { Label } from "@/components/ui/label";
 
 export function ImageResizer() {
   const { t } = useI18n();
+  const [sourceBytes, setSourceBytes] = useState(0);
   const [imageUrl, setImageUrl] = useState("");
   const [originalWidth, setOriginalWidth] = useState(0);
+  const [readFailed, setReadFailed] = useState(false);
   const [originalHeight, setOriginalHeight] = useState(0);
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
@@ -25,7 +29,15 @@ export function ImageResizer() {
     setResultUrl("");
     setResultSize(0);
     const url = URL.createObjectURL(file);
+    setSourceBytes(file.size);
+    setReadFailed(false);
+    setWidth(0);
+    setHeight(0);
     setImageUrl(url);
+  }, []);
+
+  useEffect(() => {
+    if (!imageUrl) return;
     const img = new Image();
     img.onload = () => {
       setOriginalWidth(img.width);
@@ -34,8 +46,14 @@ export function ImageResizer() {
       setHeight(img.height);
       ratioRef.current = img.width / img.height;
     };
-    img.src = url;
-  }, []);
+    img.onerror = () => setReadFailed(true);
+    img.src = imageUrl;
+    return () => {
+      img.onload = null;
+      img.onerror = null;
+      URL.revokeObjectURL(imageUrl);
+    };
+  }, [imageUrl]);
 
   const handleWidthChange = (w: number) => {
     setWidth(w);
@@ -76,12 +94,6 @@ export function ImageResizer() {
     a.click();
   }, [resultUrl, width, height]);
 
-  const formatSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
-  };
-
   const presets = [
     { label: "50%", factor: 0.5 },
     { label: "25%", factor: 0.25 },
@@ -99,8 +111,7 @@ export function ImageResizer() {
       ) : (
         <>
           <div className="glass-card mb-6">
-            <Label className="mb-3 block">{t("原始尺寸")}</Label>
-            <p className="text-sm text-gray-500">{originalWidth} × {originalHeight} px</p>
+            <p className="text-sm text-muted-foreground"><OriginalImageInfo bytes={sourceBytes} {...(readFailed ? { unavailable: true } : { width: originalWidth, height: originalHeight })} /></p>
           </div>
 
           <div className="glass-card mb-6">
@@ -135,14 +146,14 @@ export function ImageResizer() {
             </div>
           </div>
 
-          <Button variant="gradient" className="w-full mb-6" onClick={handleResize}>{t("调整尺寸")}</Button>
+          <Button variant="gradient" className="w-full mb-6" disabled={!originalWidth || !width || !height} onClick={handleResize}>{t("调整尺寸")}</Button>
 
           {resultUrl && (
             <div className="glass-card mb-6">
               <Label className="mb-3 block">{t("调整结果")}</Label>
               <img src={resultUrl} alt="resized" className="max-h-[200px] w-full rounded-xl object-contain bg-gray-50" />
               <p className="mt-2 text-xs text-gray-500">
-                {width} × {height} px · {formatSize(resultSize)}
+                {width} × {height} px · {formatImageBytes(resultSize)}
               </p>
             </div>
           )}
